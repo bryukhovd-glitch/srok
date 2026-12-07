@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3b2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Сроки">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Сроки годности</title>
+<style>
+  :root{
+    --bg:#f3f1ec; --card:#fff; --ink:#1d221f; --muted:#6b726d; --line:#e3e0d8;
+    --brand:#1f3b2d; --brand2:#2f5c45;
+    --over:#c62828; --over-bg:#fdecea; --today:#e65100; --tom:#b7791f; --soon:#8a7a00; --ok:#2e7d32; --disc:#6a3fb5;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  button,input,select{font:inherit;color:inherit}
+  header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top))}
+  .top{display:flex;align-items:center;gap:10px}
+  .top h1{font-size:19px;margin:0;flex:1;letter-spacing:.2px}
+  .top small{display:block;font-weight:400;opacity:.75;font-size:12px;margin-top:1px}
+  .chip-btn{background:rgba(255,255,255,.14);border:0;border-radius:18px;color:#fff;padding:6px 11px;font-size:14px;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .icon-btn{background:rgba(255,255,255,.14);border:0;border-radius:50%;width:36px;height:36px;color:#fff;font-size:18px;display:grid;place-items:center;flex:0 0 36px}
+  .icon-btn.spin{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .counters{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+  .cnt{border:0;border-radius:10px;padding:7px 4px 6px;text-align:center;background:rgba(255,255,255,.1);color:#fff;outline:2px solid transparent}
+  .cnt b{display:block;font-size:22px;line-height:1.1}
+  .cnt span{font-size:11.5px;opacity:.9}
+  .cnt.active{outline-color:#fff;background:rgba(255,255,255,.22)}
+  .cnt.over.has b{color:#ff8a80} .cnt.today.has b{color:#ffb74d}
+  .toolbar{display:flex;gap:8px;padding:10px 12px 4px}
+  .toolbar input,.toolbar select{flex:1;min-width:0;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 11px;font-size:15px}
+  .toolbar select{flex:0 0 34%}
+  .scan-mini{flex:0 0 44px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:20px}
+  .filter-note{padding:2px 14px 0;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .filter-note button{border:0;background:none;color:var(--brand2);font-weight:600;padding:4px 0}
+  main{padding:6px 12px 110px}
+  .group-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:14px 2px 6px;color:var(--muted)}
+  .group-title.over{color:var(--over)} .group-title.today{color:var(--today)} .group-title.tom{color:var(--tom)}
+  .item{display:flex;gap:10px;align-items:stretch;background:var(--card);border-radius:12px;margin-bottom:8px;border:1px solid var(--line);overflow:hidden;width:100%;text-align:left;padding:0}
+  .item .bar{width:6px;flex:0 0 6px;background:var(--ok)}
+  .item.over .bar{background:var(--over)} .item.today .bar{background:var(--today)} .item.tom .bar{background:var(--tom)} .item.soon .bar{background:#d4c200}
+  .item.over{background:var(--over-bg);border-color:#f3c3c0}
+  .item .body{flex:1;min-width:0;padding:10px 0}
+  .item .name{font-weight:600;font-size:16px;word-break:break-word}
+  .item .meta{font-size:13px;color:var(--muted);margin-top:3px}
+  .tag{display:inline-block;font-size:11.5px;font-weight:700;color:var(--disc);border:1px solid var(--disc);border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:1px}
+  .item .when{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:8px 12px 8px 4px;text-align:right}
+  .item .days{font-weight:800;font-size:15px;white-space:nowrap}
+  .item.over .days{color:var(--over)} .item.today .days{color:var(--today)} .item.tom .days{color:var(--tom)} .item.soon .days{color:var(--soon)} .item.later .days{color:var(--ok)}
+  .item .date{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .empty{text-align:center;color:var(--muted);padding:40px 20px}
+  .empty b{display:block;font-size:40px;margin-bottom:6px}
+  .fab{position:fixed;right:16px;bottom:max(18px,env(safe-area-inset-bottom));z-index:6;border:0;border-radius:28px;background:var(--brand);color:#fff;font-weight:700;font-size:17px;padding:15px 22px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  .banner{background:#fff4cc;color:#6d5300;font-size:13px;padding:8px 14px;border-bottom:1px solid #f0e2a8}
+  .error{background:#fdecea;color:#8e1c1c;font-size:14px;padding:10px 14px}
+  .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none}
+  .backdrop.show{display:block}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#fff;border-radius:18px 18px 0 0;max-height:92vh;overflow:auto;transform:translateY(105%);transition:transform .22s ease;padding:8px 16px max(18px,env(safe-area-inset-bottom))}
+  .sheet.show{transform:none}
+  .grab{width:40px;height:5px;border-radius:3px;background:#d6d3cb;margin:4px auto 10px}
+  .sheet h2{font-size:19px;margin:2px 0 12px}
+  label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+  .field{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;background:#fff}
+  .row{display:flex;gap:8px} .row>*{flex:1;min-width:0}
+  .seg{display:flex;background:#eeece6;border-radius:10px;padding:3px;margin-top:4px}
+  .seg button{flex:1;border:0;background:none;border-radius:8px;padding:8px 4px;font-size:14px;color:var(--muted)}
+  .seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .quick{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .quick button{border:1px solid var(--line);background:#faf9f6;border-radius:8px;padding:6px 10px;font-size:14px}
+  .calc{font-size:14px;margin-top:8px;color:var(--brand2);font-weight:600;min-height:1.2em}
+  .scan-big{width:100%;border:2px dashed var(--brand2);background:#f2f7f3;color:var(--brand);border-radius:12px;padding:13px;font-weight:700;font-size:16px}
+  .scan-info{font-size:13px;color:var(--muted);margin-top:6px;min-height:1em}
+  .primary{width:100%;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;font-size:17px;padding:14px;margin-top:16px}
+  .primary:disabled{opacity:.55}
+  .secondary{width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;padding:12px;margin-top:8px}
+  .act{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#f6f5f1;border-radius:12px;padding:14px;margin-top:8px;font-size:16px;text-align:left}
+  .act i{font-style:normal;font-size:22px;width:28px;text-align:center}
+  .act small{display:block;color:var(--muted);font-size:12.5px}
+  .act.danger{background:var(--over-bg)}
+  .detail{font-size:14px;color:var(--muted);margin:-6px 0 6px}
+  .detail b{color:var(--ink)}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.2s;z-index:40;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  details{margin-top:6px} summary{font-size:14px;color:var(--brand2);font-weight:600;padding:6px 0}
+  /* сканер */
+  .scanner{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column}
+  .scanner .sc-top{color:#fff;padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+  .scanner .sc-top b{flex:1;font-size:17px}
+  .scanner .sc-top button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:18px;padding:8px 14px;font-size:15px}
+  #reader{flex:1;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #reader video{width:100%!important;height:auto!important;max-height:100%;object-fit:cover}
+  .scanner .sc-hint{color:#ddd;text-align:center;font-size:14px;padding:12px 16px max(18px,env(safe-area-inset-bottom))}
+  .setup{padding:24px 18px}
+  .setup h2{margin:0 0 8px}
+  .setup p{color:var(--muted);font-size:15px}
+</style>
+</head>
+<body>
+<div id="demo" class="banner" hidden>Демо-режим: тестовые данные хранятся только на этом телефоне. Рабочая версия открывается по ссылке от директора.</div>
+<header>
+  <div class="top">
+    <h1>Сроки годности<small id="store">—</small></h1>
+    <button class="chip-btn" id="whoBtn" title="Сменить имя">👤 —</button>
+    <button class="icon-btn" id="refreshBtn" title="Обновить">⟳</button>
+  </div>
+  <div class="counters">
+    <button class="cnt over" data-f="over"><b id="cOver">0</b><span>Просрочено</span></button>
+    <button class="cnt today" data-f="today"><b id="cToday">0</b><span>Сегодня</span></button>
+    <button class="cnt tom" data-f="tom"><b id="cTom">0</b><span>Завтра</span></button>
+    <button class="cnt soon" data-f="soon"><b id="cSoon">0</b><span id="soonLbl">Скоро</span></button>
+  </div>
+</header>
+<div id="err" class="error" hidden></div>
+<div class="toolbar">
+  <input id="q" type="search" placeholder="Поиск: товар, место, код" autocomplete="off">
+  <button class="scan-mini" id="scanFind" title="Найти по коду">📷</button>
+  <select id="dept"><option value="">Все отделы</option></select>
+</div>
+<div class="filter-note" id="fnote" hidden><span id="fnoteText"></span><button id="fclear">Показать все</button></div>
+<main id="list"><div class="empty">Загрузка…</div></main>
+<button class="fab" id="addBtn">＋ Добавить</button>
+
+<div class="backdrop" id="backdrop"></div>
+
+<div class="sheet" id="addSheet">
+  <div class="grab"></div>
+  <h2>Новый товар</h2>
+  <button class="scan-big" id="scanAdd" type="button">📷 Сканировать штрихкод / Честный знак</button>
+  <div class="scan-info" id="scanInfo"></div>
+  <label for="fName">Товар *</label>
+  <input class="field" id="fName" list="names" placeholder="Например: Кефир 2,5% 900 г" autocomplete="off">
+  <datalist id="names"></datalist>
+  <div class="row">
+    <div><label for="fDept">Отдел</label><select class="field" id="fDept"></select></div>
+    <div><label for="fQty">Кол-во, шт</label><input class="field" id="fQty" type="number" inputmode="numeric" min="0" placeholder="—"></div>
+  </div>
+  <label for="fPlace">Место</label>
+  <input class="field" id="fPlace" placeholder="Например: стеллаж 4, полка 2" autocomplete="off">
+  <label>Срок годности *</label>
+  <div class="seg" id="modeSeg">
+    <button type="button" data-m="date" class="on">Годен до</button>
+    <button type="button" data-m="made">Изготовлен + срок</button>
+  </div>
+  <div id="modeDate">
+    <input class="field" id="fExp" type="date" style="margin-top:8px">
+    <div class="quick" id="quickExp">
+      <button type="button" data-d="0">Сегодня</button><button type="button" data-d="1">Завтра</button>
+      <button type="button" data-d="2">+2 дня</button><button type="button" data-d="3">+3 дня</button><button type="button" data-d="7">+7 дней</button>
+    </div>
+  </div>
+  <div id="modeMade" hidden>
+    <div class="row" style="margin-top:8px">
+      <div><input class="field" id="fMade" type="date"></div>
+      <div class="row" style="gap:6px">
+        <input class="field" id="fLife" type="number" inputmode="numeric" min="1" placeholder="Срок">
+        <select class="field" id="fLifeUnit" style="flex:0 0 74px;padding:11px 6px"><option value="d">сут</option><option value="m">мес</option></select>
+      </div>
+    </div>
+  </div>
+  <div class="calc" id="calc"></div>
+  <details>
+    <summary>Штрихкод и комментарий</summary>
+    <label for="fBarcode">Штрихкод (GTIN)</label>
+    <input class="field" id="fBarcode" inputmode="numeric" placeholder="Заполняется сканером" autocomplete="off">
+    <label for="fComment">Комментарий</label>
+    <input class="field" id="fComment" placeholder="Необязательно" autocomplete="off">
+  </details>
+  <button class="primary" id="saveBtn">Сохранить</button>
+  <button class="secondary" data-close>Отмена</button>
+</div>
+
+<div class="sheet" id="actSheet">
+  <div class="grab"></div>
+  <h2 id="aName">—</h2>
+  <div class="detail" id="aDetail"></div>
+  <button class="act" data-a="Уценено" id="aDisc"><i>🏷️</i><div>Уценил<small>Останется в списке до окончания срока</small></div></button>
+  <button class="act danger" data-a="Снято"><i>🗑️</i><div>Снял с полки<small>Списание / возврат — уйдёт из списка</small></div></button>
+  <button class="act" data-a="Продано"><i>✅</i><div>Продан / закончился<small>Уйдёт из списка</small></div></button>
+  <button class="act" data-a="edit"><i>✏️</i><div>Изменить кол-во, срок, место</div></button>
+  <button class="act" data-a="На полке" id="aUndisc" hidden><i>↩️</i><div>Отменить уценку</div></button>
+  <button class="secondary" data-close>Закрыть</button>
+</div>
+
+<div class="sheet" id="editSheet">
+  <div class="grab"></div>
+  <h2 id="eName">—</h2>
+  <div class="row">
+    <div><label for="eQty">Кол-во, шт</label><input class="field" id="eQty" type="number" inputmode="numeric" min="0"></div>
+    <div><label for="eExp">Годен до</label><input class="field" id="eExp" type="date"></div>
+  </div>
+  <label for="ePlace">Место</label><input class="field" id="ePlace" autocomplete="off">
+  <label for="eComment">Комментарий</label><input class="field" id="eComment" autocomplete="off">
+  <button class="primary" id="eSave">Сохранить</button>
+  <button class="secondary" data-close>Отмена</button>
+</div>
+
+<div class="sheet" id="whoSheet">
+  <div class="grab"></div>
+  <h2>Как вас зовут?</h2>
+  <div class="detail">Имя будет видно в отметках «добавил», «уценил», «снял».</div>
+  <input class="field" id="whoInput" placeholder="Фамилия и имя" autocomplete="name">
+  <button class="primary" id="whoSave">Готово</button>
+</div>
+
+<div class="scanner" id="scanner" hidden>
+  <div class="sc-top"><b id="scTitle">Наведите на код</b><button id="scClose">Закрыть</button></div>
+  <div id="reader"></div>
+  <div class="sc-hint">Штрихкод или квадратный код «Честного знака». Держите телефон ровно, на расстоянии 10–15 см.</div>
+</div>
+
+<div class="sheet" id="setupSheet">
+  <div class="grab"></div>
+  <h2>Подключение к магазину</h2>
+  <div class="detail">Откройте ссылку, которую прислал директор. Если открыли приложение с главного экрана — вставьте эту ссылку сюда.</div>
+  <input class="field" id="setupLink" placeholder="Вставьте ссылку от директора" autocomplete="off">
+  <button class="primary" id="setupSave">Подключить</button>
+  <button class="secondary" id="setupDemo">Посмотреть демо</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="html5-qrcode.min.js" defer></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  function lsGet(k, d){ try{ var v = localStorage.getItem(k); return v == null ? d : v; }catch(e){ return d; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+
+  /* ---------- настройки из ссылки: ?api=...&code=... (или #api=...) ---------- */
+  function parseCfg(str){
+    var p={}; String(str||'').replace(/^[?#]/,'').split('&').forEach(function(kv){ var i=kv.indexOf('='); if(i>0){ try{ p[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1)); }catch(e){} } });
+    return p;
+  }
+  (function(){
+    var q=parseCfg(location.search), h=parseCfg(location.hash), p={api:q.api||h.api, code:q.code||h.code};
+    if(p.api) lsSet('srok_api', p.api);
+    if(p.code) lsSet('srok_code', p.code);
+    // настройки держим в адресе (?api=&code=): на iPhone значок на главном экране открывает именно этот адрес
+    if(h.api && !q.api){ try{ history.replaceState(null, '', location.pathname + '?api=' + encodeURIComponent(p.api) + '&code=' + encodeURIComponent(p.code||'')); }catch(e){} }
+  })();
+  var API = lsGet('srok_api', ''), CODE = lsGet('srok_code', '');
+  var DEMO = /[?&]demo/.test(location.search);
+  var NEED_SETUP = !API && !DEMO;
+  var who = lsGet('srok_who', '');
+  var state = { data:null, filter:'', current:null, busy:false, mode:'date' };
+
+  /* ---------- даты ---------- */
+  function pad(n){ return (n<10?'0':'')+n; }
+  function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function todayStr(){ return ymd(new Date()); }
+  function addDays(s, n){ var p=s.split('-'); var d=new Date(+p[0], p[1]-1, +p[2]); d.setDate(d.getDate()+n); return ymd(d); }
+  function addMonths(s, n){ var p=s.split('-'); return ymd(new Date(+p[0], p[1]-1+n, +p[2])); }
+  function diffDays(a, b){ var pa=a.split('-'), pb=b.split('-'); return Math.round((Date.UTC(+pb[0],pb[1]-1,+pb[2]) - Date.UTC(+pa[0],pa[1]-1,+pa[2]))/86400000); }
+  var WD = ['вс','пн','вт','ср','чт','пт','сб'];
+  function human(s){ var p=s.split('-'); var d=new Date(+p[0],p[1]-1,+p[2]); return pad(d.getDate())+'.'+pad(d.getMonth()+1)+' '+WD[d.getDay()]; }
+  function plural(n, a, b, c){ n=Math.abs(n)%100; var n1=n%10; if(n>10&&n<20) return c; if(n1>1&&n1<5) return b; if(n1===1) return a; return c; }
+  function bucket(d, warn){ return d<0?'over':d===0?'today':d===1?'tom':d<=warn?'soon':'later'; }
+  function daysText(d){
+    if(d<0) return 'просрочен '+(-d)+' '+plural(d,'день','дня','дней');
+    if(d===0) return 'сегодня'; if(d===1) return 'завтра';
+    return 'через '+d+' '+plural(d,'день','дня','дней');
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  /* ---------- разбор кода: EAN / UPC / GS1 DataMatrix «Честный знак» ---------- */
+  function normGtin(d){ d=String(d||'').replace(/\D/g,''); if(d.length===8||d.length===12||d.length===13||d.length===14) return ('00000000000000'+d).slice(-14); return ''; }
+  function gs1Date(v){ // ГГММДД, ДД=00 — конец месяца
+    if(!/^\d{6}$/.test(v)) return '';
+    var y=2000+ +v.slice(0,2), m=+v.slice(2,4), d=+v.slice(4,6);
+    if(m<1||m>12) return '';
+    if(d===0) d=new Date(y, m, 0).getDate();
+    var dt=new Date(y, m-1, d); return dt.getMonth()===m-1 ? ymd(dt) : '';
+  }
+  function parseCode(raw){
+    var s = String(raw||'').trim().replace(/^\](d2|C1|Q3|e0)/,'').replace(/^[è\u001d]/,'');
+    var res = { raw:String(raw||''), gtin:'', exp:'' };
+    var digits = s.replace(/\s/g,'');
+    if(/^\d+$/.test(digits) && (digits.length<=14) ){ res.gtin = normGtin(digits); return res; }
+    var GS='\u001d', i=0, guard=0;
+    var FIX = {'00':18,'01':14,'02':14,'11':6,'12':6,'13':6,'15':6,'16':6,'17':6,'20':2};
+    var VAR = {'10':1,'21':1,'22':1,'91':1,'92':1,'93':1,'94':1,'240':1,'241':1,'8005':1};
+    while(i < s.length && guard++ < 40){
+      if(s[i]===GS){ i++; continue; }
+      var a4=s.substr(i,4), a3=s.substr(i,3), a2=s.substr(i,2), v;
+      if(a4==='7003'){ v=s.substr(i+4,10); if(!res.exp) res.exp=gs1Date(v.slice(0,6)); i+=14; continue; }
+      if(/^3[1-6]\d\d$/.test(a4)){ i+=10; continue; }
+      if(FIX[a2]){ v=s.substr(i+2, FIX[a2]); if(a2==='01'||a2==='02'){ if(!res.gtin) res.gtin=v; } if(a2==='17') res.exp=gs1Date(v); i+=2+FIX[a2]; continue; }
+      var vl = VAR[a4]?4 : VAR[a3]?3 : VAR[a2]?2 : 0;
+      if(vl){ var j=s.indexOf(GS, i+vl); i = j<0 ? s.length : j; continue; }
+      break;
+    }
+    if(!/^\d{14}$/.test(res.gtin)) res.gtin='';
+    return res;
+  }
+  window.__parseCode = parseCode; // для проверки
+
+  /* ---------- API ---------- */
+  function call(action){
+    var args = Array.prototype.slice.call(arguments, 1);
+    if(DEMO) return new Promise(function(res, rej){ setTimeout(function(){ try{ res(Demo[action].apply(null, args)); }catch(e){ rej(e); } }, 120); });
+    return fetch(API, { method:'POST', body: JSON.stringify({ action:action, args:args, code:CODE }), redirect:'follow' })
+      .then(function(r){ if(!r.ok) throw new Error('Сервер ответил '+r.status); return r.json(); })
+      .then(function(j){ if(!j.ok) throw new Error(j.error||'Ошибка сервера'); try{ if(action==='getData'||j.data&&j.data.items) lsSet('srok_cache', JSON.stringify(j.data)); }catch(e){} return j.data; })
+      .catch(function(e){ if(e instanceof TypeError) throw new Error('Нет связи с сервером. Проверьте интернет.'); throw e; });
+  }
+
+  var Demo = (function(){
+    var KEY='srok_demo_items';
+    function load(){
+      var raw = lsGet(KEY, ''); if(raw){ try{ return JSON.parse(raw); }catch(e){} }
+      var t=todayStr(), n=0;
+      function mk(name, bc, dept, place, qty, dd, st){ n++; return {id:'d'+n, name:name, barcode:bc, dept:dept, place:place, qty:qty, exp:addDays(t,dd), status:st||'На полке', comment:'', addedBy:'Демо'}; }
+      var items=[
+        mk('Кефир 2,5% 900 г','04601234567890','Молочка','холодильник 2, полка 3',6,-1),
+        mk('Салат «Оливье» 250 г','','Кулинария, производство','витрина кулинарии',4,0),
+        mk('Творог 5% 200 г','04607000000011','Молочка','холодильник 2, полка 1',12,0,'Уценено'),
+        mk('Фарш говяжий 400 г','','Мясо, птица, рыба','мясная горка',5,1),
+        mk('Батон нарезной','04600000000022','Хлеб, выпечка','хлебный стеллаж',9,1),
+        mk('Сыр «Российский» 200 г','','Сыры','холодильник 4',7,2),
+        mk('Колбаса докторская 400 г','','Колбасы','холодильник 5, полка 2',3,3),
+        mk('Йогурт питьевой клубника','','Молочка','холодильник 1',15,6)
+      ];
+      save(items); return items;
+    }
+    function save(x){ lsSet(KEY, JSON.stringify(x)); }
+    var depts=['Молочка','Мясо, птица, рыба','Колбасы','Сыры','Гастрономия','Кулинария, производство','Хлеб, выпечка','Кондитерка','Овощи, фрукты','Заморозка','Бакалея','Напитки','Алкоголь, пиво','Детское питание','Прочее'];
+    function data(){
+      var items=load(), open=items.filter(function(i){ return i.status==='На полке'||i.status==='Уценено'; })
+        .sort(function(a,b){ return a.exp<b.exp?-1:a.exp>b.exp?1:a.name.localeCompare(b.name); });
+      var names={}; items.forEach(function(i){ names[i.name+'|'+i.barcode]={name:i.name, barcode:i.barcode, dept:i.dept, place:i.place}; });
+      return { items:open, names:Object.keys(names).map(function(k){ return names[k]; }), departments:depts, warnDays:3, store:'Я5, Восточная 7ж (демо)', serverTime:'' };
+    }
+    function find(items, id){ for(var i=0;i<items.length;i++) if(items[i].id===id) return items[i]; throw new Error('Товар не найден'); }
+    return {
+      getData:data,
+      addItem:function(it){ var items=load(); items.push({id:'d'+Date.now(), name:it.name, barcode:it.barcode||'', dept:it.dept||'', place:it.place||'', qty:it.qty===''?'':Number(it.qty), exp:it.exp, status:'На полке', comment:it.comment||'', addedBy:it.who||''}); save(items); return data(); },
+      setStatus:function(id, st){ var items=load(); find(items,id).status=st; save(items); return data(); },
+      updateItem:function(id, f){ var items=load(), it=find(items,id); ['qty','exp','place','comment'].forEach(function(k){ if(k in f) it[k]=f[k]; }); if(f.qty!==''&&Number(f.qty)===0) it.status='Продано'; save(items); return data(); }
+    };
+  })();
+
+  /* ---------- отрисовка ---------- */
+  function setBusy(b){ state.busy=b; $('refreshBtn').classList.toggle('spin', b); }
+  function msg(e){ return String((e && (e.message||e)) || 'Ошибка').replace(/^Exception:\s*/,''); }
+  function showErr(e){ $('err').textContent='⚠️ '+msg(e); $('err').hidden=false; }
+  function toast(t){ var el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(function(){ el.classList.remove('show'); }, 2400); }
+
+  function load(silent){
+    if(state.busy) return; setBusy(true);
+    call('getData').then(function(d){ $('err').hidden=true; apply(d); })
+      .catch(function(e){
+        if(!state.data){ var c=lsGet('srok_cache',''); if(c){ try{ apply(JSON.parse(c)); }catch(x){} } }
+        if(!silent || !state.data) showErr(e);
+      })
+      .then(function(){ setBusy(false); });
+  }
+
+  function apply(d){
+    state.data=d;
+    $('store').textContent = d.store + (d.serverTime ? ' · '+d.serverTime : '');
+    $('soonLbl').textContent = 'До '+d.warnDays+' дн.';
+    var opts = d.departments.map(function(x){ return '<option>'+esc(x)+'</option>'; }).join('');
+    var sel=$('dept'), cur=sel.value; sel.innerHTML='<option value="">Все отделы</option>'+opts; sel.value=cur;
+    var fd=$('fDept'), fcur=fd.value||lsGet('srok_dept',''); fd.innerHTML='<option value="">—</option>'+opts; fd.value=fcur;
+    var seen={}; $('names').innerHTML = d.names.filter(function(n){ if(seen[n.name]) return false; seen[n.name]=1; return true; })
+      .map(function(n){ return '<option value="'+esc(n.name)+'">'; }).join('');
+    render();
+  }
+
+  function render(){
+    var d=state.data; if(!d) return;
+    var t=todayStr(), warn=d.warnDays, q=$('q').value.trim().toLowerCase(), dept=$('dept').value;
+    var qGtin = normGtin(q);
+    var counts={over:0,today:0,tom:0,soon:0}, groups={over:[],today:[],tom:[],soon:[],later:[]};
+    d.items.forEach(function(it){
+      var dd=diffDays(t, it.exp), b=bucket(dd, warn);
+      if(dept && it.dept!==dept) return;
+      if(counts[b]!=null) counts[b]++;
+      if(q){
+        var hit = (it.name+' '+it.place+' '+it.barcode+' '+it.dept+' '+it.comment).toLowerCase().indexOf(q)!==-1 || (qGtin && it.barcode===qGtin);
+        if(!hit) return;
+      }
+      if(state.filter && b!==state.filter) return;
+      groups[b].push({it:it, d:dd});
+    });
+    $('cOver').textContent=counts.over; $('cToday').textContent=counts.today; $('cTom').textContent=counts.tom; $('cSoon').textContent=counts.soon;
+    document.querySelectorAll('.cnt').forEach(function(el){ var f=el.getAttribute('data-f'); el.classList.toggle('active', state.filter===f); el.classList.toggle('has', counts[f]>0); });
+    var titles={over:'Просрочено — снять с полки', today:'Истекает сегодня', tom:'Истекает завтра', soon:'Скоро истекает', later:'Позже'};
+    var html='', total=0;
+    ['over','today','tom','soon','later'].forEach(function(b){
+      if(!groups[b].length) return; total+=groups[b].length;
+      html+='<div class="group-title '+b+'">'+titles[b]+' · '+groups[b].length+'</div>';
+      groups[b].forEach(function(g){
+        var it=g.it, meta=[it.dept, it.place, it.qty!==''&&it.qty!=null ? it.qty+' шт' : ''].filter(Boolean).map(esc).join(' · ');
+        html+='<button class="item '+b+'" data-id="'+esc(it.id)+'"><div class="bar"></div><div class="body"><div class="name">'+esc(it.name)+
+          (it.status==='Уценено'?'<span class="tag">УЦЕНЕНО</span>':'')+'</div><div class="meta">'+(meta||'&nbsp;')+'</div></div>'+
+          '<div class="when"><div class="days">'+daysText(g.d)+'</div><div class="date">до '+human(it.exp)+'</div></div></button>';
+      });
+    });
+    if(!total) html = state.filter||q||dept ? '<div class="empty"><b>🔍</b>Ничего не найдено</div>' : '<div class="empty"><b>✅</b>Список пуст.<br>Добавьте товары с коротким сроком кнопкой «＋ Добавить».</div>';
+    $('list').innerHTML=html;
+    var fl=state.filter?titles[state.filter]:''; $('fnote').hidden=!fl; $('fnoteText').textContent=fl?'Фильтр: '+fl:'';
+  }
+
+  /* ---------- шторки ---------- */
+  var openSheetEl=null;
+  function openSheet(id){ closeSheet(); openSheetEl=$(id); $('backdrop').classList.add('show'); openSheetEl.classList.add('show'); }
+  function closeSheet(){ if(openSheetEl){ openSheetEl.classList.remove('show'); openSheetEl=null; } $('backdrop').classList.remove('show'); }
+  $('backdrop').addEventListener('click', function(){ if(openSheetEl && openSheetEl.id!=='whoSheet' && openSheetEl.id!=='setupSheet') closeSheet(); });
+  document.querySelectorAll('[data-close]').forEach(function(b){ b.addEventListener('click', closeSheet); });
+
+  /* ---------- сканер ---------- */
+  var scanner=null, scanCb=null;
+  function startScan(title, cb){
+    if(!window.Html5Qrcode){ toast('Сканер ещё загружается, попробуйте через секунду'); return; }
+    scanCb=cb; $('scTitle').textContent=title; $('scanner').hidden=false;
+    var F=window.Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('reader', { verbose:false,
+      formatsToSupport:[F.DATA_MATRIX, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.QR_CODE, F.CODE_128],
+      experimentalFeatures:{ useBarCodeDetectorIfSupported:true } });
+    var w=Math.min(window.innerWidth, 500);
+    scanner.start({ facingMode:'environment' }, { fps:12, qrbox:{ width:Math.round(w*0.75), height:Math.round(w*0.55) }, aspectRatio:1.333 },
+      function(text){
+        if(navigator.vibrate) try{ navigator.vibrate(80); }catch(e){}
+        var f=scanCb; stopScan(); if(f) f(text);
+      }, function(){})
+      .catch(function(e){
+        stopScan();
+        var m=msg(e);
+        toast(/Permission|NotAllowed/i.test(m) ? 'Нет доступа к камере. Разрешите камеру для этого сайта в настройках браузера.' : 'Камера недоступна: '+m);
+      });
+  }
+  function stopScan(){
+    var s=scanner; scanner=null; scanCb=null; $('scanner').hidden=true;
+    if(s){ try{ s.stop().then(function(){ try{ s.clear(); }catch(e){} }).catch(function(){}); }catch(e){} }
+  }
+  $('scClose').addEventListener('click', stopScan);
+
+  function knownByGtin(g){
+    if(!g||!state.data) return null; var hit=null;
+    state.data.names.forEach(function(n){ if(n.barcode===g) hit=n; }); return hit;
+  }
+
+  $('scanAdd').addEventListener('click', function(){
+    startScan('Сканируйте товар', function(text){
+      var c=parseCode(text), info=[];
+      if(c.gtin){
+        $('fBarcode').value=c.gtin;
+        var k=knownByGtin(c.gtin);
+        if(k){ $('fName').value=k.name; if(k.dept) $('fDept').value=k.dept; if(k.place && !$('fPlace').value) $('fPlace').value=k.place; info.push('✓ Товар найден: '+k.name); }
+        else { info.push('Новый товар (код '+c.gtin.replace(/^0/,'')+') — впишите название, в следующий раз подставится само'); setTimeout(function(){ $('fName').focus(); }, 100); }
+      } else {
+        $('fBarcode').value=String(text).slice(0,40); info.push('Код считан, но это не штрихкод товара');
+      }
+      if(c.exp){ setMode('date'); $('fExp').value=c.exp; info.push('Срок взят из кода: '+human(c.exp)); }
+      $('scanInfo').textContent=info.join('. '); calcExp();
+    });
+  });
+  $('scanFind').addEventListener('click', function(){
+    startScan('Найти товар в списке', function(text){
+      var c=parseCode(text);
+      $('q').value = c.gtin || String(text).slice(0,40); state.filter=''; render();
+      var n=document.querySelectorAll('.item').length;
+      toast(n ? 'Найдено: '+n : 'Этого товара нет в списке');
+      if(n===1) document.querySelector('.item').click();
+    });
+  });
+
+  /* ---------- имя ---------- */
+  function updateWho(){ $('whoBtn').textContent='👤 '+(who||'Имя'); }
+  $('whoBtn').addEventListener('click', function(){ $('whoInput').value=who; openSheet('whoSheet'); setTimeout(function(){ $('whoInput').focus(); }, 250); });
+  $('whoSave').addEventListener('click', function(){ var v=$('whoInput').value.trim(); if(!v){ $('whoInput').focus(); return; } who=v; lsSet('srok_who', v); updateWho(); closeSheet(); });
+
+  /* ---------- фильтры ---------- */
+  document.querySelectorAll('.cnt').forEach(function(el){ el.addEventListener('click', function(){ var f=el.getAttribute('data-f'); state.filter=state.filter===f?'':f; render(); }); });
+  $('fclear').addEventListener('click', function(){ state.filter=''; render(); });
+  $('q').addEventListener('input', render);
+  $('dept').addEventListener('change', render);
+  $('refreshBtn').addEventListener('click', function(){ load(false); });
+
+  /* ---------- добавление ---------- */
+  function setMode(m){
+    state.mode=m;
+    document.querySelectorAll('#modeSeg button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-m')===m); });
+    $('modeDate').hidden=m!=='date'; $('modeMade').hidden=m!=='made'; calcExp();
+  }
+  document.querySelectorAll('#modeSeg button').forEach(function(b){ b.addEventListener('click', function(){ setMode(b.getAttribute('data-m')); }); });
+  document.querySelectorAll('#quickExp button').forEach(function(b){ b.addEventListener('click', function(){ $('fExp').value=addDays(todayStr(), +b.getAttribute('data-d')); calcExp(); }); });
+  function calcExp(){
+    var exp='';
+    if(state.mode==='date') exp=$('fExp').value;
+    else { var m=$('fMade').value, l=parseInt($('fLife').value,10); if(m && l>0) exp=$('fLifeUnit').value==='m'?addMonths(m,l):addDays(m,l); }
+    var c=$('calc');
+    if(exp){ var d=diffDays(todayStr(), exp); c.textContent='Годен до '+human(exp)+' — '+daysText(d); c.style.color=d<0?'var(--over)':d<=1?'var(--today)':'var(--brand2)'; }
+    else c.textContent='';
+    return exp;
+  }
+  ['fExp','fMade','fLife','fLifeUnit'].forEach(function(id){ $(id).addEventListener('input', calcExp); $(id).addEventListener('change', calcExp); });
+  $('fName').addEventListener('change', function(){
+    if(!state.data) return; var v=$('fName').value.trim().toLowerCase(), hit=null;
+    state.data.names.forEach(function(n){ if(n.name.toLowerCase()===v) hit=n; });
+    if(hit){ if(hit.dept) $('fDept').value=hit.dept; if(hit.place && !$('fPlace').value) $('fPlace').value=hit.place; if(hit.barcode && !$('fBarcode').value) $('fBarcode').value=hit.barcode; }
+  });
+  $('addBtn').addEventListener('click', function(){
+    if(!who){ $('whoInput').value=''; openSheet('whoSheet'); return; }
+    ['fName','fQty','fPlace','fExp','fLife','fBarcode','fComment'].forEach(function(id){ $(id).value=''; });
+    $('fMade').value=todayStr(); $('fDept').value=lsGet('srok_dept',''); $('scanInfo').textContent='';
+    setMode('date'); openSheet('addSheet');
+  });
+  $('saveBtn').addEventListener('click', function(){
+    var name=$('fName').value.trim(), exp=calcExp();
+    if(!name){ toast('Укажите название товара'); $('fName').focus(); return; }
+    if(!exp){ toast('Укажите срок годности'); return; }
+    var btn=$('saveBtn'); btn.disabled=true; btn.textContent='Сохраняю…';
+    lsSet('srok_dept', $('fDept').value);
+    var bc=$('fBarcode').value.trim(); bc = normGtin(bc) || bc;
+    call('addItem', { name:name, dept:$('fDept').value, place:$('fPlace').value.trim(), qty:$('fQty').value, exp:exp, barcode:bc, comment:$('fComment').value.trim(), who:who })
+      .then(function(d){ apply(d); closeSheet(); toast('Добавлено: '+name); })
+      .catch(function(e){ toast(msg(e)); })
+      .then(function(){ btn.disabled=false; btn.textContent='Сохранить'; });
+  });
+
+  /* ---------- действия с товаром ---------- */
+  $('list').addEventListener('click', function(e){
+    var el=e.target.closest('.item'); if(!el||!state.data) return;
+    var id=el.getAttribute('data-id'), it=null; state.data.items.forEach(function(x){ if(x.id===id) it=x; }); if(!it) return;
+    state.current=it; var d=diffDays(todayStr(), it.exp);
+    $('aName').textContent=it.name;
+    $('aDetail').innerHTML='<b>Годен до '+human(it.exp)+'</b> ('+daysText(d)+')<br>'+esc([it.dept, it.place, it.qty!==''&&it.qty!=null?it.qty+' шт':''].filter(Boolean).join(' · '))+
+      (it.addedBy?'<br>Добавил: '+esc(it.addedBy):'')+(it.comment?'<br>'+esc(it.comment):'');
+    $('aDisc').hidden = it.status==='Уценено' || d<0;
+    $('aUndisc').hidden = it.status!=='Уценено';
+    openSheet('actSheet');
+  });
+  document.querySelectorAll('#actSheet .act').forEach(function(b){
+    b.addEventListener('click', function(){
+      var a=b.getAttribute('data-a'), it=state.current; if(!it) return;
+      if(a==='edit'){ $('eName').textContent=it.name; $('eQty').value=it.qty===''||it.qty==null?'':it.qty; $('eExp').value=it.exp; $('ePlace').value=it.place||''; $('eComment').value=it.comment||''; openSheet('editSheet'); return; }
+      if(!who){ openSheet('whoSheet'); return; }
+      closeSheet();
+      var labels={'Уценено':'Отмечено: уценено','Снято':'Снято с полки','Продано':'Отмечено: продан','На полке':'Уценка отменена'};
+      call('setStatus', it.id, a, who).then(function(d){ apply(d); toast(labels[a]+' — '+it.name); }).catch(showErr);
+    });
+  });
+  $('eSave').addEventListener('click', function(){
+    var it=state.current; if(!it) return; if(!$('eExp').value){ toast('Укажите срок'); return; }
+    var btn=$('eSave'); btn.disabled=true;
+    call('updateItem', it.id, { qty:$('eQty').value, exp:$('eExp').value, place:$('ePlace').value.trim(), comment:$('eComment').value.trim() }, who)
+      .then(function(d){ apply(d); closeSheet(); toast('Сохранено'); })
+      .catch(function(e){ toast(msg(e)); })
+      .then(function(){ btn.disabled=false; });
+  });
+
+  /* ---------- старт ---------- */
+  if(DEMO) $('demo').hidden=false;
+  updateWho();
+  $('setupSave').addEventListener('click', function(){
+    var v=$('setupLink').value.trim(), i=v.search(/[?#]/), p=parseCfg(i>=0?v.slice(i):'');
+    if(!p.api){ toast('В ссылке нет адреса сервера — попросите у директора полную ссылку'); return; }
+    lsSet('srok_api', p.api); if(p.code) lsSet('srok_code', p.code);
+    location.replace(location.pathname + '?api=' + encodeURIComponent(p.api) + '&code=' + encodeURIComponent(p.code||''));
+  });
+  $('setupDemo').addEventListener('click', function(){ location.replace(location.pathname + '?demo'); });
+  if(NEED_SETUP){ $('list').innerHTML='<div class="empty"><b>🔗</b>Приложение не подключено к магазину.</div>'; openSheet('setupSheet'); return; }
+  load(false);
+  if(!who) setTimeout(function(){ openSheet('whoSheet'); }, 400);
+  setInterval(function(){ if(!document.hidden && !openSheetEl && !scanner) load(true); }, 60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && !openSheetEl && !scanner) load(true); });
+  if('serviceWorker' in navigator && location.protocol==='https:'){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+})();
+</script>
+</body>
+</html>
