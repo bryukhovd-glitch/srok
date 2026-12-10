@@ -341,6 +341,10 @@
     function find(items, id){ for(var i=0;i<items.length;i++) if(items[i].id===id) return items[i]; throw new Error('Товар не найден'); }
     return {
       getData:data,
+      lookup:function(code){ var items=load(); for(var i=0;i<items.length;i++) if(items[i].barcode && items[i].barcode===code) return {name:items[i].name, dept:items[i].dept, barcode:code, match:'exact'};
+        if(code==='04601234567890') return {name:'Кефир 2,5% 900 г', dept:'Молочка', barcode:code, match:'exact'}; return null; },
+      searchCatalog:function(q){ var w=String(q).toLowerCase().split(/\s+/).filter(function(x){return x.length>=2;}); var cat=['Кефир Ирбитский 500г 3,2% пленка|Молочка','Кефир Первый вкус 900г 0,1% бутылка|Молочка','Сыр Российский 180г 50% Кез|Сыры','Батон нарезной 400г|Хлеб, выпечка'];
+        return cat.map(function(x){ var p=x.split('|'); return {name:p[0], dept:p[1], barcode:''}; }).filter(function(x){ var l=x.name.toLowerCase(); return w.every(function(y){ return l.indexOf(y)!==-1; }); }); },
       addItem:function(it){ var items=load(); items.push({id:'d'+Date.now(), name:it.name, barcode:it.barcode||'', dept:it.dept||'', place:it.place||'', qty:it.qty===''?'':Number(it.qty), exp:it.exp, status:'На полке', comment:it.comment||'', addedBy:it.who||''}); save(items); return data(); },
       setStatus:function(id, st){ var items=load(); find(items,id).status=st; save(items); return data(); },
       updateItem:function(id, f){ var items=load(), it=find(items,id); ['qty','exp','place','comment'].forEach(function(k){ if(k in f) it[k]=f[k]; }); if(f.qty!==''&&Number(f.qty)===0) it.status='Продано'; save(items); return data(); }
@@ -449,28 +453,42 @@
     state.data.names.forEach(function(n){ if(n.barcode===g) hit=n; }); return hit;
   }
 
-  $('scanAdd').addEventListener('click', function(){
-    startScan('Сканируйте товар', function(text){
-      var c=parseCode(text), info=[];
-      if(c.gtin){
-        $('fBarcode').value=c.gtin;
-        var k=knownByGtin(c.gtin);
-        if(k){ $('fName').value=k.name; if(k.dept) $('fDept').value=k.dept; if(k.place && !$('fPlace').value) $('fPlace').value=k.place; info.push('✓ Товар найден: '+k.name); }
-        else { info.push('Новый товар (код '+c.gtin.replace(/^0/,'')+') — впишите название, в следующий раз подставится само'); setTimeout(function(){ $('fName').focus(); }, 100); }
+  function setDeptIfKnown(d){ if(!d) return; var o=Array.prototype.some.call($('fDept').options, function(x){ return x.value===d; }); if(o) $('fDept').value=d; }
+  function fillFromScan(text){
+    var c=parseCode(text), info=$('scanInfo');
+    if(c.exp){ setMode('date'); $('fExp').value=c.exp; calcExp(); }
+    var expNote = c.exp ? ' Срок взят из кода: '+human(c.exp)+'.' : '';
+    if(!c.gtin){ $('fBarcode').value=String(text).slice(0,40); info.textContent='Код считан, но это не штрихкод товара — впишите название.'+expNote; return; }
+    $('fBarcode').value=c.gtin;
+    var k=knownByGtin(c.gtin);
+    if(k){
+      $('fName').value=k.name; setDeptIfKnown(k.dept); if(k.place && !$('fPlace').value) $('fPlace').value=k.place;
+      info.textContent='✓ '+k.name+expNote; return;
+    }
+    info.textContent='Ищу в справочнике…';
+    call('lookup', c.gtin).then(function(r){
+      if($('fBarcode').value!==c.gtin) return; // уже отсканировали другой
+      if(r && r.name){
+        $('fName').value=r.name; setDeptIfKnown(r.dept);
+        info.textContent='✓ Найдено в справочнике: '+r.name+(r.match==='weight'?' (по весовой этикетке)':'')+expNote;
       } else {
-        $('fBarcode').value=String(text).slice(0,40); info.push('Код считан, но это не штрихкод товара');
+        info.textContent='Товара нет в справочнике (код '+c.gtin.replace(/^0+/,'')+'). Впишите название — в следующий раз подставится само.'+expNote;
+        setTimeout(function(){ $('fName').focus(); }, 100);
       }
-      if(c.exp){ setMode('date'); $('fExp').value=c.exp; info.push('Срок взят из кода: '+human(c.exp)); }
-      $('scanInfo').textContent=info.join('. '); calcExp();
-    });
-  });
+    }).catch(function(e){ info.textContent='Справочник недоступен: '+msg(e)+'. Впишите название вручную.'+expNote; });
+  }
+  $('scanAdd').addEventListener('click', function(){ startScan('Сканируйте товар', fillFromScan); });
   $('scanFind').addEventListener('click', function(){
     startScan('Найти товар в списке', function(text){
       var c=parseCode(text);
       $('q').value = c.gtin || String(text).slice(0,40); state.filter=''; render();
       var n=document.querySelectorAll('.item').length;
-      toast(n ? 'Найдено: '+n : 'Этого товара нет в списке');
-      if(n===1) document.querySelector('.item').click();
+      if(n===1){ document.querySelector('.item').click(); return; }
+      if(n>1){ toast('Найдено: '+n); return; }
+      $('q').value=''; render();
+      toast('Этого товара нет в списке — добавим');
+      if(!openAddForm()) return;
+      fillFromScan(text);
     });
   });
 
@@ -504,17 +522,40 @@
     return exp;
   }
   ['fExp','fMade','fLife','fLifeUnit'].forEach(function(id){ $(id).addEventListener('input', calcExp); $(id).addEventListener('change', calcExp); });
-  $('fName').addEventListener('change', function(){
-    if(!state.data) return; var v=$('fName').value.trim().toLowerCase(), hit=null;
-    state.data.names.forEach(function(n){ if(n.name.toLowerCase()===v) hit=n; });
-    if(hit){ if(hit.dept) $('fDept').value=hit.dept; if(hit.place && !$('fPlace').value) $('fPlace').value=hit.place; if(hit.barcode && !$('fBarcode').value) $('fBarcode').value=hit.barcode; }
+  var catHits={}, catTimer=null, catSeq=0;
+  function restoreNames(){
+    if(!state.data) return; var seen={};
+    $('names').innerHTML = state.data.names.filter(function(n){ if(seen[n.name]) return false; seen[n.name]=1; return true; })
+      .map(function(n){ return '<option value="'+esc(n.name)+'">'; }).join('');
+  }
+  $('fName').addEventListener('input', function(){
+    var q=$('fName').value.trim();
+    clearTimeout(catTimer);
+    if(q.length<3 || catHits[q]) return;
+    catTimer=setTimeout(function(){
+      var my=++catSeq;
+      call('searchCatalog', q).then(function(list){
+        if(my!==catSeq || !list || !list.length) return;
+        list.forEach(function(x){ catHits[x.name]=x; });
+        $('names').innerHTML = list.map(function(x){ return '<option value="'+esc(x.name)+'">'+esc(x.dept||'')+'</option>'; }).join('');
+      }).catch(function(){});
+    }, 400);
   });
-  $('addBtn').addEventListener('click', function(){
-    if(!who){ $('whoInput').value=''; openSheet('whoSheet'); return; }
+  $('fName').addEventListener('change', function(){
+    if(!state.data) return; var raw=$('fName').value.trim(), v=raw.toLowerCase(), hit=null;
+    state.data.names.forEach(function(n){ if(n.name.toLowerCase()===v) hit=n; });
+    if(!hit && catHits[raw]) hit=catHits[raw];
+    if(hit){ setDeptIfKnown(hit.dept); if(hit.place && !$('fPlace').value) $('fPlace').value=hit.place; if(hit.barcode && !$('fBarcode').value) $('fBarcode').value=hit.barcode; }
+  });
+  function openAddForm(){
+    if(!who){ $('whoInput').value=''; openSheet('whoSheet'); return false; }
     ['fName','fQty','fPlace','fExp','fLife','fBarcode','fComment'].forEach(function(id){ $(id).value=''; });
     $('fMade').value=todayStr(); $('fDept').value=lsGet('srok_dept',''); $('scanInfo').textContent='';
+    catHits={}; restoreNames();
     setMode('date'); openSheet('addSheet');
-  });
+    return true;
+  }
+  $('addBtn').addEventListener('click', openAddForm);
   $('saveBtn').addEventListener('click', function(){
     var name=$('fName').value.trim(), exp=calcExp();
     if(!name){ toast('Укажите название товара'); $('fName').focus(); return; }

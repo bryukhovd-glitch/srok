@@ -1,5 +1,5 @@
 // Сроки годности — кэш оболочки приложения (данные всегда берутся с сервера)
-const CACHE = 'srok-v2';
+const CACHE = 'srok-v3';
 const FILES = ['./', './index.html', './html5-qrcode.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
